@@ -25,8 +25,8 @@ Install the latest verified ccstatusline-native nightly build:
 brew install zhyu/tap/ccstatusline-native
 ```
 
-The tap's scheduled updater verifies the published archive checksum before it
-commits a formula change. It can also be run manually from GitHub Actions.
+The tap's updater workflow verifies the published archive checksum before it
+commits a formula change. It runs manually from GitHub Actions.
 
 ## Roused
 

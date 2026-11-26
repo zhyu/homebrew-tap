@@ -2,8 +2,6 @@ name: Update roused
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "37 0 * * *"
 
 permissions:
   contents: write

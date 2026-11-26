@@ -2,8 +2,6 @@ name: Update waymark
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "47 0 * * *"
 
 permissions:
   contents: write
