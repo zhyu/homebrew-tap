@@ -1,9 +1,9 @@
 class CcstatuslineNative < Formula
   desc "Fast native renderer for ccstatusline configurations"
   homepage "https://github.com/zhyu/ccstatusline-native"
-  url "https://github.com/zhyu/homebrew-tap/releases/download/ccstatusline-native-nightly-874139556/ccstatusline-native-macos-arm64.tar.gz"
-  version "0.3.0-nightly.20261213103107.874139556"
-  sha256 "f42e3cb1bb2af597ebf5b8a87700bb21ebb6e8eca8c29038b7e08216ce80566c"
+  url "https://github.com/zhyu/homebrew-tap/releases/download/ccstatusline-native-nightly-874588736/ccstatusline-native-macos-arm64.tar.gz"
+  version "0.3.0-nightly.20261213124526.874588736"
+  sha256 "249a0c644b09b0ac3d5143d97c6651d5e53e8c2a698c2a2e04927d328758da3c"
   license "MIT"
 
   depends_on arch: :arm64
