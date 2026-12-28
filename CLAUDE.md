@@ -1,6 +1,6 @@
 # homebrew-tap
 
-三个 `Update …` workflow 各自把源仓库的 nightly 校验后镜像到本仓库的 release，再更新 `Formula/` 并推送到 `main`。它们只手动触发，定期运行已关闭，除非 Yu 要求，不要重新打开。运行它们会发布内容，不要拿来做测试。
+三个 `Update …` workflow 各自把源仓库的 nightly 校验后镜像到本仓库的 release，再更新 `Formula/` 并推送到 `main`。它们只手动触发，定期运行已关闭，除非用户明确要求，不要重新打开。运行它们会发布内容，不要拿来做测试。
 
 三个 workflow 的结构基本相同，改其中一个的公共步骤时要同步另外两个。GitHub 的读取请求统一走 `.github/scripts/github-get.sh`，推送走 `.github/scripts/push-main.sh`。
 
