@@ -37,23 +37,31 @@ brew install zhyu/tap/roused
 ```
 
 The formula installs a starter configuration at
-`$(brew --prefix)/etc/roused/roused.toml`. Edit and validate it before starting
-the current-user LaunchAgent:
+`$(brew --prefix)/etc/roused/roused.toml`. Edit and validate it, then install
+Roused as a LaunchDaemon:
 
 ```sh
-roused check-config "$(brew --prefix)/etc/roused/roused.toml"
-brew services start roused
+prefix="$(brew --prefix)"
+roused check-config "$prefix/etc/roused/roused.toml"
+sudo "$prefix/opt/roused/bin/roused" service install \
+  --config "$prefix/etc/roused/roused.toml" \
+  --log-dir "$prefix/var/log/roused" \
+  --program "$prefix/opt/roused/bin/roused"
 ```
 
-Do not run the service with `sudo`; Roused only supports current-user
-LaunchAgents.
+The service starts at boot, before login, and runs as your user rather than
+root. Homebrew does not manage it; do not use `brew services`. Manage it with
+`roused service status` and `roused service restart`, or with
+`sudo roused service stop`, `start`, and `uninstall`.
 
-Formula upgrades preserve this configuration and ask the new Roused binary to
-regenerate the plist. Because that command validates the retained
-configuration, an invalid configuration must be corrected before an upgrade
-can complete.
+Upgrades preserve the configuration. The formula checks it with the new Roused
+binary, so an invalid configuration must be corrected before an upgrade can
+complete. An upgrade does not restart Roused:
 
-Roused itself generates the service plist during formula installation;
-Homebrew copies that package-provided plist unchanged when it starts the
-service. Manage it with `brew services list`, `info`, `restart`, and `stop`.
+```sh
+brew update && brew upgrade roused
+"$(brew --prefix)/opt/roused/bin/roused" service restart
+```
+
+Run `sudo roused service uninstall` before `brew uninstall roused`.
 Logs are written under `$(brew --prefix)/var/log/roused`.
