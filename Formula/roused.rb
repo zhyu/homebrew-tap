@@ -3,9 +3,9 @@ class Roused < Formula
 
   desc "Activation reverse proxy for macOS LaunchAgents"
   homepage "https://github.com/zhyu/roused"
-  url "https://github.com/zhyu/homebrew-tap/releases/download/roused-nightly-674128969/roused-macos-arm64.tar.gz"
-  version "0.1.0-nightly.20261025045328.674128969"
-  sha256 "af8bd816a6ee98d841b6c3c647585bbb2e14184189d12507b47653eca64d3bda"
+  url "https://github.com/zhyu/homebrew-tap/releases/download/roused-nightly-956703961/roused-macos-arm64.tar.gz"
+  version "0.1.0-nightly.20261228063615.956703961"
+  sha256 "0783c3c3c0a645df3d39f8c81e2c329cabf1c482a10df9dc54d3c61abf8dc5a5"
 
   depends_on arch: :arm64
   depends_on :macos
