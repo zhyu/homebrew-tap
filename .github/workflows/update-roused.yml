@@ -36,17 +36,11 @@ jobs:
           set -euo pipefail
 
           public_api() {
-            curl --fail --location --retry 3 --silent --show-error \
-              --header "Accept: application/vnd.github+json" \
-              --header "X-GitHub-Api-Version: 2022-11-28" \
-              "$@"
+            .github/scripts/github-get.sh "application/vnd.github+json" "$1"
           }
 
           download_public_asset() {
-            curl --fail --location --retry 3 --silent --show-error \
-              --header "Accept: application/octet-stream" \
-              --header "X-GitHub-Api-Version: 2022-11-28" \
-              "$@"
+            .github/scripts/github-get.sh "application/octet-stream" "$1"
           }
 
           source_release_url="https://api.github.com/repos/$SOURCE_REPO/releases/tags/nightly"
@@ -113,10 +107,12 @@ jobs:
           trap 'rm -rf "$temporary"' EXIT
           archive_path="$temporary/$ARCHIVE_NAME"
           checksum_path="$temporary/$checksum_name"
-          download_public_asset --output "$archive_path" \
-            "https://api.github.com/repos/$SOURCE_REPO/releases/assets/$archive_id"
-          download_public_asset --output "$checksum_path" \
-            "https://api.github.com/repos/$SOURCE_REPO/releases/assets/$checksum_id"
+          download_public_asset \
+            "https://api.github.com/repos/$SOURCE_REPO/releases/assets/$archive_id" \
+            >"$archive_path"
+          download_public_asset \
+            "https://api.github.com/repos/$SOURCE_REPO/releases/assets/$checksum_id" \
+            >"$checksum_path"
 
           test "$(wc -c < "$archive_path")" -eq "$archive_size"
           test "$(wc -c < "$checksum_path")" -eq "$checksum_size"
@@ -144,14 +140,21 @@ jobs:
           test "$(jq -r '.object.sha' <<<"$tag_after")" = "$tag_sha"
 
           mirror_tag="roused-nightly-$archive_id"
+          mirror_url="https://api.github.com/repos/$TAP_REPO/releases/tags/$mirror_tag"
           mirror_complete=false
-          if gh release view "$mirror_tag" --repo "$TAP_REPO" >/dev/null 2>&1; then
-            mirror_json="$(gh release view "$mirror_tag" --repo "$TAP_REPO" --json tagName,isDraft,isPrerelease,assets)"
+          mirror_status=0
+          mirror_json="$(public_api "$mirror_url")" || mirror_status=$?
+          # Only a 404 means the mirror is missing. Any other failure says
+          # nothing about it, so stop before replacing a good release.
+          if test "$mirror_status" -ne 0 && test "$mirror_status" -ne 44; then
+            exit 1
+          fi
+          if test "$mirror_status" -eq 0; then
             mirror_archive_count="$(jq --arg name "$ARCHIVE_NAME" --arg digest "$archive_digest" '[.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length' <<<"$mirror_json")"
             mirror_checksum_count="$(jq --arg name "$checksum_name" --arg digest "$checksum_digest" '[.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length' <<<"$mirror_json")"
-            if test "$(jq -r '.tagName' <<<"$mirror_json")" = "$mirror_tag" \
-              && test "$(jq -r '.isDraft' <<<"$mirror_json")" = "false" \
-              && test "$(jq -r '.isPrerelease' <<<"$mirror_json")" = "true" \
+            if test "$(jq -r '.tag_name' <<<"$mirror_json")" = "$mirror_tag" \
+              && test "$(jq -r '.draft' <<<"$mirror_json")" = "false" \
+              && test "$(jq -r '.prerelease' <<<"$mirror_json")" = "true" \
               && test "$mirror_archive_count" -eq 1 \
               && test "$mirror_checksum_count" -eq 1 \
               && test "$(jq '.assets | length' <<<"$mirror_json")" -eq 2; then
@@ -160,7 +163,7 @@ jobs:
           fi
 
           if test "$mirror_complete" != true; then
-            if gh release view "$mirror_tag" --repo "$TAP_REPO" >/dev/null 2>&1; then
+            if test "$mirror_status" -eq 0; then
               if test -f Formula/roused.rb \
                 && grep -Fq "/$mirror_tag/" Formula/roused.rb; then
                 echo "Refusing to replace an incomplete mirror referenced by the formula." >&2
@@ -177,13 +180,13 @@ jobs:
               --target main
           fi
 
-          mirror_json="$(gh release view "$mirror_tag" --repo "$TAP_REPO" --json assets)"
+          mirror_json="$(public_api "$mirror_url")"
           test "$(jq --arg name "$ARCHIVE_NAME" --arg digest "$archive_digest" '[.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length' <<<"$mirror_json")" -eq 1
           test "$(jq --arg name "$checksum_name" --arg digest "$checksum_digest" '[.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length' <<<"$mirror_json")" -eq 1
 
           package_version="$(
-            curl --fail --location --retry 3 --silent --show-error \
-              "https://raw.githubusercontent.com/$SOURCE_REPO/$target_sha/Cargo.toml" \
+            .github/scripts/github-get.sh "application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$SOURCE_REPO/contents/Cargo.toml?ref=$target_sha" \
               | awk -F '"' '/^version = / { print $2 }'
           )"
           [[ "$package_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -234,14 +237,4 @@ jobs:
           version="$(awk -F '"' '/^[[:space:]]*version / { print $2; exit }' Formula/roused.rb)"
           git commit -m "Update roused to $version"
 
-          attempt=1
-          while [ "$attempt" -le 3 ]; do
-            git pull --rebase origin main
-            if git push origin main; then
-              exit 0
-            fi
-            attempt=$((attempt + 1))
-            sleep 2
-          done
-          echo "Failed to update the tap after 3 attempts." >&2
-          exit 1
+          .github/scripts/push-main.sh
