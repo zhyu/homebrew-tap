@@ -1,6 +1,4 @@
 class Roused < Formula
-  SERVICE_LABEL = "io.github.zhyu.roused".freeze
-
   desc "Activation reverse proxy for macOS LaunchAgents"
   homepage "https://github.com/zhyu/roused"
   url "https://github.com/zhyu/homebrew-tap/releases/download/roused-nightly-956703961/roused-macos-arm64.tar.gz"
@@ -18,14 +16,10 @@ class Roused < Formula
     # Preserve an operator-edited configuration across upgrades.
     pkgetc.install generated_config unless (pkgetc/"roused.toml").exist?
 
-    log_dir = var/"log/roused"
-    log_dir.mkpath
-    system bin/"roused", "init-gateway-plist",
-           "--label", SERVICE_LABEL,
-           "--config", pkgetc/"roused.toml",
-           "--output", prefix/"#{SERVICE_LABEL}.plist",
-           "--log-dir", log_dir,
-           "--program", opt_bin/"roused"
+    # Keep the previous version when it can no longer read that configuration.
+    system bin/"roused", "check-config", pkgetc/"roused.toml"
+
+    (var/"log/roused").mkpath
   end
 
   def caveats
@@ -33,23 +27,27 @@ class Roused < Formula
       Edit the starter configuration before starting Roused:
         #{pkgetc}/roused.toml
 
-      Validate it and start the current-user service with:
+      Validate it, then install Roused as a LaunchDaemon that starts at boot
+      and runs as your user:
         roused check-config #{pkgetc}/roused.toml
-        brew services start roused
+        sudo #{opt_bin}/roused service install \\
+          --config #{pkgetc}/roused.toml \\
+          --log-dir #{var}/log/roused \\
+          --program #{opt_bin}/roused
 
-      The existing configuration is preserved across upgrades. Roused validates
-      it when an upgrade regenerates the plist, so an invalid configuration
-      will block an upgrade until it is corrected.
+      Homebrew does not manage this service; do not use `brew services`.
 
-      Do not use sudo; Roused only supports current-user LaunchAgents.
+      The existing configuration is preserved across upgrades, but an invalid
+      configuration blocks an upgrade until it is corrected. Upgrading does not
+      restart Roused. After each upgrade, run:
+        #{opt_bin}/roused service restart
+
+      Before uninstalling this formula, remove the service:
+        sudo #{opt_bin}/roused service uninstall
 
       Logs are written under:
         #{var}/log/roused
     EOS
-  end
-
-  service do
-    name macos: SERVICE_LABEL
   end
 
   test do
@@ -58,11 +56,6 @@ class Roused < Formula
     generated_config = testpath/"roused.toml"
     system bin/"roused", "init-config", generated_config
     system bin/"roused", "check-config", generated_config
-
-    service_file = prefix/"#{SERVICE_LABEL}.plist"
-    system "/usr/bin/plutil", "-lint", service_file
-    assert_match "<string>#{SERVICE_LABEL}</string>", service_file.read
-    assert_match "<string>#{opt_bin}/roused</string>", service_file.read
-    assert_match "<string>#{pkgetc}/roused.toml</string>", service_file.read
+    assert_match "LaunchDaemon", shell_output("#{bin}/roused service --help")
   end
 end
